@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sistema Vendedor</title>
+  <style>
+    :root{--bg:#0a192f;--card:#112240;--accent:#3b82f6;--accent-hover:#2563eb;--muted:#cbd5e1;}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter, system-ui, sans-serif;background:var(--bg);color:#f1f5f9}
+    .wrap{max-width:1400px;margin:32px auto;padding:24px}
+    header{display:flex;justify-content:space-between;margin-bottom:20px}
+    h1{margin:0;font-size:22px}
+    .grid{display:grid;grid-template-columns:1fr 420px;gap:22px}
+    .card{background:var(--card);border-radius:14px;padding:18px;box-shadow:0 6px 20px rgba(0,0,0,0.4)}
+    .products{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin-top:16px}
+    .prod{border-radius:12px;padding:12px;background:#1e293b;display:flex;flex-direction:column;gap:8px;align-items:center;color:#f1f5f9;transition:transform 0.2s, box-shadow 0.2s}
+    .prod:hover{transform:translateY(-4px);box-shadow:0 8px 24px rgba(0,0,0,0.5)}
+    .prod img{width:100%;height:120px;object-fit:cover;border-radius:10px}
+    .price{font-weight:700;color:var(--accent)}
+    button{cursor:pointer;border:0;padding:9px 12px;border-radius:8px;background:var(--accent);color:#fff;transition:background 0.2s}
+    button:hover{background:var(--accent-hover)}
+    .btn-light{background:transparent;color:var(--accent);border:1px solid rgba(255,255,255,0.2)}
+    .btn-light:hover{background:rgba(59,130,246,0.1)}
+    input,select{padding:9px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#f1f5f9}
+    .tabs{display:flex;gap:10px;flex-wrap:wrap}
+    .tab{padding:8px 14px;border-radius:8px;background:#1e293b;cursor:pointer;color:#f1f5f9;}
+    .tab.active{background:var(--accent);color:#fff}
+    .small{font-size:13px;color:var(--muted)}
+    .cart-list{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+    .cart-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;border-radius:8px;background:rgba(255,255,255,0.02)}
+    .cart-item .left{display:flex;gap:8px;align-items:center}
+    .cart-item img{width:48px;height:48px;object-fit:cover;border-radius:8px}
+    .delivery{margin-top:16px;display:flex;flex-direction:column;gap:8px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Sistema Vendedor</h1>
+      <div class="small muted">Caixa: <strong id="today">--</strong></div>
+    </header>
+
+    <div class="grid">
+      <main class="card">
+        <strong>Produtos</strong>
+        <div class="tabs" id="tabs">
+          <div class="tab active" data-cat="Picolé">Picolés</div>
+          <div class="tab" data-cat="Bebida">Bebidas</div>
+          <div class="tab" data-cat="Salgado">Salgados</div>
+          <div class="tab" data-cat="Doce">Doces</div>
+          <div class="tab" data-cat="Cobertura">Coberturas</div>
+        </div>
+
+        <div class="products" id="products"></div>
+
+        <div class="admin" style="margin-top:16px">
+          <strong>Painel Admin</strong>
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+            <input id="pname" placeholder="Nome" />
+            <input id="pprice" placeholder="Preço" />
+            <input id="pstock" placeholder="Estoque" type="number" min="0" />
+            <input id="pimg" placeholder="URL da imagem" />
+            <select id="pcategory">
+              <option value="Picolé">Picolé</option>
+              <option value="Bebida">Bebida</option>
+              <option value="Salgado">Salgado</option>
+              <option value="Doce">Doce</option>
+              <option value="Cobertura">Cobertura</option>
+            </select>
+            <button id="addProd">Adicionar Produto</button>
+          </div>
+        </div>
+      </main>
+
+      <aside class="card">
+        <strong>Carrinho</strong>
+        <div id="cart" class="cart-list"></div>
+        <div style="margin-top:14px">
+          Subtotal: R$ <span id="subtotal">0.00</span>
+        </div>
+        <div class="delivery">
+          <label><input type="radio" name="deliveryType" value="retirada" checked> Retirada no local</label>
+          <label><input type="radio" name="deliveryType" value="entrega"> Entrega</label>
+          <div id="deliveryForm" style="display:none">
+            <input id="custName" placeholder="Nome do cliente" />
+            <input id="custAddress" placeholder="Endereço" />
+            <input id="custPhone" placeholder="Telefone" />
+          </div>
+        </div>
+        <button id="checkout">Receber</button>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    function genId(){return 'id_'+Math.random().toString(36).slice(2,9)}
+
+    let products = JSON.parse(localStorage.getItem('products')||'[]');
+    let cart = JSON.parse(localStorage.getItem('cart')||'[]');
+    let sales = JSON.parse(localStorage.getItem('sales')||'[]');
+    let changed=false;
+    products = products.map(p=>{ if(!p.id){p.id=genId(); changed=true;} return p; });
+    if(changed) localStorage.setItem('products', JSON.stringify(products));
+
+    let currentCategory = 'Picolé';
+    document.getElementById('today').textContent = new Date().toLocaleString();
+
+    function saveProducts(){ localStorage.setItem('products', JSON.stringify(products)); }
+    function saveCart(){ localStorage.setItem('cart', JSON.stringify(cart)); }
+    function saveSales(){ localStorage.setItem('sales', JSON.stringify(sales)); }
+
+    function renderProducts(){
+      const container = document.getElementById('products');
+      container.innerHTML = '';
+      const list = products.filter(p=>p.category===currentCategory);
+      if(list.length===0){ container.innerHTML = '<div class="small muted">Nenhum produto nesta categoria</div>'; return; }
+      list.forEach(p=>{
+        const card = document.createElement('div'); card.className = 'prod';
+        const img = document.createElement('img'); img.src = p.img || 'https://via.placeholder.com/300x200?text='+encodeURIComponent(p.name);
+        const name = document.createElement('div'); name.innerHTML = '<strong>'+p.name+'</strong>';
+        const cat = document.createElement('div'); cat.className='small'; cat.textContent = p.category;
+        const price = document.createElement('div'); price.className='price'; price.textContent = 'R$ '+Number(p.price).toFixed(2);
+        const stok = document.createElement('div'); stok.textContent = 'Estoque: '+(p.stock||0);
+
+        const controls = document.createElement('div'); controls.style.display='flex'; controls.style.gap='8px'; controls.style.marginTop='8px';
+        const sellBtn = document.createElement('button'); sellBtn.textContent='Vender';
+        sellBtn.onclick = ()=> addToCart(p.id);
+        const delBtn = document.createElement('button'); delBtn.textContent='Excluir'; delBtn.className='btn-light';
+        delBtn.onclick = ()=> deleteProduct(p.id);
+        controls.appendChild(sellBtn); controls.appendChild(delBtn);
+
+        card.appendChild(img); card.appendChild(name); card.appendChild(cat); card.appendChild(price); card.appendChild(stok); card.appendChild(controls);
+        container.appendChild(card);
+      })
+    }
+
+    function addToCart(id){
+      const prod = products.find(x=>x.id===id);
+      if(!prod){ alert('Produto não encontrado'); return; }
+      if((prod.stock||0) <= 0){ alert('Sem estoque'); return; }
+      prod.stock = (prod.stock||0) - 1;
+      const entry = cart.find(c=>c.id===id);
+      if(entry) entry.qty += 1; else cart.push({id:prod.id, name:prod.name, price:prod.price, qty:1, img:prod.img});
+      saveProducts(); saveCart(); renderProducts(); renderCart();
+    }
+
+    function deleteProduct(id){
+      if(!confirm('Deseja realmente excluir este item?')) return;
+      products = products.filter(p=>p.id!==id);
+      cart = cart.filter(c=>c.id!==id);
+      saveProducts(); saveCart(); renderProducts(); renderCart();
+    }
+
+    function renderCart(){
+      const c = document.getElementById('cart'); c.innerHTML = '';
+      if(cart.length===0){ c.innerHTML = '<div class="small muted">Carrinho vazio</div>'; document.getElementById('subtotal').innerText='0.00'; return; }
+      let subtotal = 0;
+      cart.forEach(item=>{
+        subtotal += item.price * item.qty;
+        const row = document.createElement('div'); row.className='cart-item';
+        const left = document.createElement('div'); left.className='left';
+        const img = document.createElement('img'); img.src = item.img || 'https://via.placeholder.com/50';
+        const info = document.createElement('div'); info.innerHTML = `<div>${item.name}</div><div class="small">R$ ${item.price.toFixed(2)} x ${item.qty}</div>`;
+        left.appendChild(img); left.appendChild(info);
+        const actions = document.createElement('div');
+        const removeBtn = document.createElement('button'); removeBtn.className='btn-light'; removeBtn.textContent='Remover';
+        removeBtn.onclick = ()=> removeFromCart(item.id);
+        actions.appendChild(removeBtn);
+        row.appendChild(left); row.appendChild(actions);
+        c.appendChild(row);
+      });
+      document.getElementById('subtotal').innerText = subtotal.toFixed(2);
+    }
+
+    function removeFromCart(id){
+      const idx = cart.findIndex(c=>c.id===id);
+      if(idx===-1) return;
+      const item = cart[idx];
+      const prod = products.find(p=>p.id===id);
+      if(prod) prod.stock = (prod.stock||0) + item.qty;
+      cart.splice(idx,1);
+      saveProducts(); saveCart(); renderProducts(); renderCart();
+    }
+
+    document.getElementById('addProd').onclick = ()=>{
+      const name = document.getElementById('pname').value.trim();
+      const priceRaw = document.getElementById('pprice').value.trim();
+      const stock = parseInt(document.getElementById('pstock').value||'0');
+      const img = document.getElementById('pimg').value.trim();
+      const category = document.getElementById('pcategory').value;
+      const price = Number(priceRaw.replace(',','.'));
+      if(!name || isNaN(price)){ alert('Preencha nome e preço válidos'); return; }
+      const newP = { id: genId(), name, price, stock: isNaN(stock)?0:stock, img, category };
+      products.push(newP);
+      saveProducts();
+      if(newP.category === currentCategory) renderProducts();
+      document.getElementById('pname').value=''; document.getElementById('pprice').value=''; document.getElementById('pstock').value=''; document.getElementById('pimg').value='';
+    };
+
+    // checkout with delivery option
+    document.getElementById('checkout').onclick = ()=>{
+      if(cart.length===0){ alert('Carrinho vazio'); return; }
+      const deliveryType = document.querySelector('input[name="deliveryType"]:checked').value;
+      let deliveryData = {};
+      if(deliveryType === 'entrega'){
+        const name = document.getElementById('custName').value.trim();
+        const addr = document.getElementById('custAddress').value.trim();
+        const phone = document.getElementById('custPhone').value.trim();
+        if(!name || !addr || !phone){ alert('Preencha todos os dados de entrega'); return; }
+        deliveryData = {name, address: addr, phone};
+      }
+      const subtotal = cart.reduce((s,i)=>s + i.price*i.qty,0);
+      if(!confirm('Confirmar venda — total R$ '+subtotal.toFixed(2)+' ?')) return;
+      sales.push({ id: genId(), date: new Date().toISOString(), items: JSON.parse(JSON.stringify(cart)), total: subtotal, tipo: deliveryType, cliente: deliveryData });
+      cart = []; saveCart(); saveSales(); renderCart(); alert('Venda registrada!');
+    };
+
+    // toggle delivery form
+    document.querySelectorAll('input[name="deliveryType"]').forEach(r=>{
+      r.addEventListener('change',()=>{
+        document.getElementById('deliveryForm').style.display = (document.querySelector('input[name="deliveryType"]:checked').value==='entrega') ? 'block':'none';
+      });
+    });
+
+    document.querySelectorAll('.tab').forEach(tab=>{
+      tab.addEventListener('click', ()=>{
+        document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+        tab.classList.add('active');
+        currentCategory = tab.dataset.cat;
+        renderProducts();
+      });
+    });
+
+    renderProducts(); renderCart();
+  </script>
+</body>
+</html>
